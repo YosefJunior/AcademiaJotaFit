@@ -1,10 +1,10 @@
 # HANDOFF — Academia JotaFit
 
-Última atualização: 25/11/2026
+Última atualização: 07/12/2026
 
 ## Onde paramos
 
-Branch `feature/aluno-ef-core`, tudo commitado e enviado. A entidade `Aluno` está concluída (regra de idade no commit "Valida limite de idade do aluno"). Lógica do `Cadastrar` do Service sendo montada no papel: receber o DTO → procurar o CPF no banco → se existir, lançar exceção → criar o `Aluno` → `Add` → salvar. Faltam duas respostas: o nome do método que executa a gravação (e se ele fica no `DbSet` ou no contexto) e o que o `Cadastrar` devolve.
+Branch `feature/aluno-ef-core`. `CadastrarAsync` do `AlunoService` pronto e `AlunoController` criado (classe vazia). Próximo passo: o endpoint de cadastro no Controller. Planejado: receber o `AlunoService` pelo construtor (injeção de dependência, igual ao `JotaFitContext` no Service), método `async` com verbo **POST**, recebe o `CadastroAlunoDto`, chama `await CadastrarAsync` e responde **201 Created** com o aluno criado. Depois, testar no Postman.
 
 ## O que já foi feito
 
@@ -48,6 +48,8 @@ Branch `feature/aluno-ef-core`, tudo commitado e enviado. A entidade `Aluno` est
 - CPF restrito a dígitos de 0 a 9: regex `[0-9]` no DTO e `char.IsAsciiDigit` na entidade (commit "Restringe a validação do CPF a dígitos entre 0 e 9").
 - Passo (f) no `set` do `Cpf`, depois do tamanho e antes de gravar: recusa CPF com os 11 dígitos iguais, usando uma variável `bool` `digitosIguais` e `break` (commit "Certifica que os dígitos do CPF não são todos iguais").
 - Regra de idade no `Aluno`: constantes `IdadeMinima` (8) e `IdadeMaxima` (125); cálculo extraído para `CalcularIdade(dataNascimento, hoje)` (`private static`), usado no `get` da `Idade` e no `set` da `DataNascimento`. Ordem do `set`: pega o `hoje` → barra data no futuro → calcula a idade → barra fora da faixa (um `if` com `||`, limites incluídos) → grava. Constantes reordenadas em pares mínimo/máximo (commit "Valida limite de idade do aluno").
+- `Services/AlunoService.cs`: recebe o `JotaFitContext` pelo construtor e guarda num campo `private readonly`. `CadastrarAsync(CadastroAlunoDto)`: `AnyAsync` procura o CPF → se existir, `InvalidOperationException` → `new Aluno(...)` → `Add` → `SaveChangesAsync` → devolve o aluno (já com o `Id` gerado). Registrado no `Program.cs` com `AddScoped<AlunoService>()` (commits "Cria classe AlunoService" e "Implementa cadastro de aluno no AlunoService").
+- `Controllers/AlunoController.cs` criado, ainda vazio.
 
 ## Decisões tomadas
 
@@ -121,6 +123,7 @@ Branch `feature/aluno-ef-core`, tudo commitado e enviado. A entidade `Aluno` est
 - Data no futuro é conferida **antes** de calcular a idade: é pré-condição, e cada erro recebe a mensagem do problema real (data de 2030 daria idade negativa e a mensagem errada).
 - Faixa de idade num `if` só com `||` e mensagem com os dois limites: mesmo padrão do nome, da altura e do peso.
 - CPF duplicado no Service é sinalizado com **exceção** (`InvalidOperationException`), não com retorno (`null`/`false`): o Controller não consegue ignorar, e no item 3 a exceção vira 409 sem mexer no Service. Não é `ArgumentException`, porque o CPF é válido, só já está em uso.
+- Cadastro na API pelo verbo **POST** (cria um recurso novo e o servidor gera o `Id`; PUT substitui um recurso num endereço já conhecido). Sucesso responde **201 Created** com o aluno criado, não 200.
 
 ## Conceitos aprendidos
 
@@ -198,6 +201,9 @@ Branch `feature/aluno-ef-core`, tudo commitado e enviado. A entidade `Aluno` est
 - `const` é automaticamente `static`: pertence à classe, não a cada objeto; acessa-se como `Tipo.Membro` (`Aluno.TamanhoCpf`, igual a `string.IsNullOrWhiteSpace`).
 - Erro de banco não tratado vira **500** (parece defeito do servidor); erro de regra tratado no Service vira resposta clara (ex.: **409 Conflict**).
 - Commit com várias linhas: título, linha em branco, corpo. No Git Bash, crase dentro de aspas duplas é executada como comando; usar `git commit` sem `-m` (abre o editor).
+- `Add` só coloca a entidade na fila do contexto; quem grava no banco é o `SaveChangesAsync`.
+- Método que chama outro `async` também é `async` e usa `await`.
+- Verbos HTTP: GET lê, POST cria, PUT substitui, DELETE remove. Códigos: 200 OK, 201 Created.
 - Branch `feature/` pode receber trabalho pela metade; `git stash` fica só no computador local, não viaja pelo GitHub.
 - Herança: a classe filha (`JotaFitContext : DbContext`) recebe tudo o que a classe pai tem.
 - `virtual` (o pai permite trocar) e `override` (o filho troca o comportamento): base do polimorfismo.
